@@ -99,21 +99,36 @@ if [ -z "${SPEND}" ]; then
 import json, os, glob
 from datetime import datetime, timezone
 
-# Prices in USD per million tokens — source: https://docs.anthropic.com/en/docs/about-claude/pricing
+# Prices in USD per million tokens — source: https://platform.claude.com/docs/en/about-claude/pricing
+# Updated: 2026-12-14
 # More specific prefixes must come before less specific ones (insertion order matters).
 PRICING = {
-    "claude-opus-4-5":  {"input": 5.0,   "output": 25.0,  "cache_read": 0.50, "cw_5m": 6.25,  "cw_1h": 10.0},
-    "claude-opus-4-6":  {"input": 5.0,   "output": 25.0,  "cache_read": 0.50, "cw_5m": 6.25,  "cw_1h": 10.0},
-    "claude-opus-4-7":  {"input": 5.0,   "output": 25.0,  "cache_read": 0.50, "cw_5m": 6.25,  "cw_1h": 10.0},
-    "claude-opus-4":    {"input": 15.0,  "output": 75.0,  "cache_read": 1.50, "cw_5m": 18.75, "cw_1h": 30.0},
-    "claude-sonnet-4":  {"input": 3.0,   "output": 15.0,  "cache_read": 0.30, "cw_5m": 3.75,  "cw_1h": 6.0},
-    "claude-haiku-4-5": {"input": 1.0,   "output": 5.0,   "cache_read": 0.10, "cw_5m": 1.25,  "cw_1h": 2.0},
-    "claude-haiku-3-5": {"input": 0.80,  "output": 4.0,   "cache_read": 0.08, "cw_5m": 1.00,  "cw_1h": 1.60},
-    "claude-opus-3":    {"input": 15.0,  "output": 75.0,  "cache_read": 1.50, "cw_5m": 18.75, "cw_1h": 30.0},
-    "claude-sonnet-3":  {"input": 3.0,   "output": 15.0,  "cache_read": 0.30, "cw_5m": 3.75,  "cw_1h": 6.0},
-    "claude-haiku-3":   {"input": 0.25,  "output": 1.25,  "cache_read": 0.03, "cw_5m": 0.30,  "cw_1h": 0.50},
+    "claude-fable-5-2":  {"input": 8.0,   "output": 40.0,  "cache_read": 0.20, "cw_5m": 10.0,  "cw_1h": 16.0},
+    "claude-mythos-5-2": {"input": 8.0,   "output": 40.0,  "cache_read": 0.20, "cw_5m": 10.0,  "cw_1h": 16.0},
+    "claude-fable-5-1":  {"input": 10.0,  "output": 50.0,  "cache_read": 0.25, "cw_5m": 12.5,  "cw_1h": 20.0},
+    "claude-mythos-5-1": {"input": 10.0,  "output": 50.0,  "cache_read": 0.25, "cw_5m": 12.5,  "cw_1h": 20.0},
+    "claude-fable-5":    {"input": 10.0,  "output": 50.0,  "cache_read": 1.00, "cw_5m": 12.5,  "cw_1h": 20.0},
+    "claude-mythos-5":   {"input": 10.0,  "output": 50.0,  "cache_read": 1.00, "cw_5m": 12.5,  "cw_1h": 20.0},
+    "claude-opus-5-5":   {"input": 4.0,   "output": 20.0,  "cache_read": 0.20, "cw_5m": 5.0,   "cw_1h": 8.0},
+    "claude-opus-5":     {"input": 5.0,   "output": 25.0,  "cache_read": 0.50, "cw_5m": 6.25,  "cw_1h": 10.0},
+    "claude-opus-4-8":   {"input": 5.0,   "output": 25.0,  "cache_read": 0.50, "cw_5m": 6.25,  "cw_1h": 10.0},
+    "claude-opus-4-7":   {"input": 5.0,   "output": 25.0,  "cache_read": 0.50, "cw_5m": 6.25,  "cw_1h": 10.0},
+    "claude-opus-4-6":   {"input": 5.0,   "output": 25.0,  "cache_read": 0.50, "cw_5m": 6.25,  "cw_1h": 10.0},
+    "claude-opus-4-5":   {"input": 5.0,   "output": 25.0,  "cache_read": 0.50, "cw_5m": 6.25,  "cw_1h": 10.0},
+    "claude-opus-4":     {"input": 15.0,  "output": 75.0,  "cache_read": 1.50, "cw_5m": 18.75, "cw_1h": 30.0},
+    "claude-sonnet-5-5": {"input": 2.0,   "output": 10.0,  "cache_read": 0.10, "cw_5m": 2.50,  "cw_1h": 4.0},
+    "claude-sonnet-5":   {"input": 2.0,   "output": 10.0,  "cache_read": 0.20, "cw_5m": 2.50,  "cw_1h": 4.0},
+    "claude-sonnet-4":   {"input": 3.0,   "output": 15.0,  "cache_read": 0.30, "cw_5m": 3.75,  "cw_1h": 6.0},
+    # Haiku 5.5 is tiered by prompt length (input + cache reads + cache writes).
+    "claude-haiku-5-5":  {"input": 0.10,  "output": 0.50,  "cache_read": 0.01, "cw_5m": 0.125, "cw_1h": 0.20,
+                          "over_100k": {"input": 0.50, "output": 2.50, "cache_read": 0.05, "cw_5m": 0.625, "cw_1h": 1.0}},
+    "claude-haiku-4-5":  {"input": 1.0,   "output": 5.0,   "cache_read": 0.10, "cw_5m": 1.25,  "cw_1h": 2.0},
+    "claude-haiku-3-5":  {"input": 0.80,  "output": 4.0,   "cache_read": 0.08, "cw_5m": 1.00,  "cw_1h": 1.60},
+    "claude-opus-3":     {"input": 15.0,  "output": 75.0,  "cache_read": 1.50, "cw_5m": 18.75, "cw_1h": 30.0},
+    "claude-sonnet-3":   {"input": 3.0,   "output": 15.0,  "cache_read": 0.30, "cw_5m": 3.75,  "cw_1h": 6.0},
+    "claude-haiku-3":    {"input": 0.25,  "output": 1.25,  "cache_read": 0.03, "cw_5m": 0.30,  "cw_1h": 0.50},
 }
-DEFAULT_PRICE = {"input": 3.0, "output": 15.0, "cache_read": 0.30, "cw_5m": 3.75, "cw_1h": 6.0}
+DEFAULT_PRICE = PRICING["claude-sonnet-5-5"]
 
 def get_price(model):
     if not isinstance(model, str):
@@ -134,12 +149,18 @@ def cost_from_usage(model, usage):
     cc  = usage.get("cache_creation", {}) or {}
     cw_5m = cc.get("ephemeral_5m_input_tokens") or 0
     cw_1h = cc.get("ephemeral_1h_input_tokens") or 0
-    if cw_5m + cw_1h > 0:
-        cw_cost = (cw_5m * p["cw_5m"] + cw_1h * p["cw_1h"]) / 1_000_000
-    else:
-        cw = usage.get("cache_creation_input_tokens", 0) or 0
-        cw_cost = cw * p["cw_1h"] / 1_000_000
-    return (inp * p["input"] + out * p["output"] + cr * p["cache_read"]) / 1_000_000 + cw_cost
+    if cw_5m + cw_1h == 0:
+        # No TTL breakdown: bill all cache writes at the 1h rate (upper bound).
+        cw_1h = usage.get("cache_creation_input_tokens", 0) or 0
+    if "over_100k" in p and inp + cr + cw_5m + cw_1h > 100_000:
+        p = p["over_100k"]
+    cost = (inp * p["input"] + out * p["output"] + cr * p["cache_read"]
+            + cw_5m * p["cw_5m"] + cw_1h * p["cw_1h"]) / 1_000_000
+    if usage.get("speed") == "fast":
+        cost *= 2.0   # fast mode = 2x base on every model that offers it
+    if usage.get("inference_geo") == "us":
+        cost *= 1.1   # US-only inference multiplier
+    return cost
 
 today_local = os.environ.get("TODAY_LOCAL", datetime.now().strftime("%Y-%m-%d"))
 
